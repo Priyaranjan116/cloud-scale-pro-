@@ -1,0 +1,879 @@
+<!doctype html>
+<html lang="en" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HA Scalable Web App</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&amp;family=DM+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body { font-family: 'DM Sans', sans-serif; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+
+    @keyframes pulse-ring {
+      0% { transform: scale(0.8); opacity: 1; }
+      100% { transform: scale(2); opacity: 0; }
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes countUp {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes alertPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(248, 113, 113, 0.7); }
+      50% { box-shadow: 0 0 0 8px rgba(248, 113, 113, 0); }
+    }
+    @keyframes slideIn {
+      from { transform: translateX(100%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    @keyframes dashFlow {
+      to { stroke-dashoffset: -12; }
+    }
+
+    .anim-entry { animation: fadeSlideUp 0.5s ease-out both; }
+    .anim-d1 { animation-delay: 0.05s; }
+    .anim-d2 { animation-delay: 0.1s; }
+    .anim-d3 { animation-delay: 0.15s; }
+    .anim-d4 { animation-delay: 0.2s; }
+    .anim-d5 { animation-delay: 0.25s; }
+    .anim-d6 { animation-delay: 0.3s; }
+    .anim-d7 { animation-delay: 0.35s; }
+
+    .pulse-dot {
+      position: relative;
+    }
+    .pulse-dot::after {
+      content: '';
+      position: absolute;
+      inset: -4px;
+      border-radius: 50%;
+      border: 2px solid currentColor;
+      animation: pulse-ring 1.5s ease-out infinite;
+    }
+
+    .alert-badge {
+      animation: alertPulse 2s infinite;
+    }
+
+    .toast-notification {
+      animation: slideIn 0.3s ease-out both;
+    }
+
+    .bar-fill {
+      transition: width 1s ease-out;
+    }
+
+    .node-card {
+      transition: all 0.2s ease;
+    }
+    .node-card:hover {
+      transform: translateY(-2px);
+    }
+
+    .spark-line { fill: none; stroke-width: 2; }
+    .traffic-line { stroke-dasharray: 8 4; animation: dashFlow 1s linear infinite; }
+
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #2a3a4a; border-radius: 3px; }
+  </style>
+  <style>body { box-sizing: border-box; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full">
+  <div id="app-wrapper" class="h-full w-full overflow-auto" style="background-color: #0b1120;">
+   <!-- Toast Container -->
+   <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2" style="max-width: 320px;"></div><!-- Alert Banner -->
+   <div id="alert-banner" class="hidden sticky top-0 z-30 px-4 sm:px-6 py-3" style="background-color: #7c2d12; border-bottom: 1px solid #ea580c;">
+    <div class="max-w-7xl mx-auto flex items-center justify-between">
+     <div class="flex items-center gap-2">
+      <i id="alert-icon" data-lucide="alert-circle" style="width:18px;height:18px;color:#fca5a5;"></i> <span id="alert-text" style="color: #fca5a5; font-size: 0.875rem;">Alert: Resource threshold exceeded</span>
+     </div><button id="alert-close" class="text-xs px-2 py-1 rounded" style="background-color: #92400e; color: #fca5a5; border: none; cursor: pointer;">Dismiss</button>
+    </div>
+   </div><!-- Top Bar -->
+   <header class="sticky top-0 z-20" style="background: linear-gradient(180deg, #0b1120 60%, transparent);">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
+     <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg flex items-center justify-center" style="background-color: #00e5a0;"><i data-lucide="layers" style="width:18px;height:18px;color:#0b1120;"></i>
+      </div>
+      <div>
+       <h1 id="app-title" class="text-lg font-bold" style="color: #e8edf5;">CloudScale Pro</h1>
+       <p id="region-label" class="text-xs mono" style="color: #5a7a9a;">US-EAST-1</p>
+      </div>
+     </div>
+     <div class="flex items-center gap-4">
+      <div class="flex items-center gap-2"><span class="pulse-dot w-2.5 h-2.5 rounded-full inline-block" style="background-color: #00e5a0; color: #00e5a0;"></span> <span id="status-msg" class="text-sm font-medium" style="color: #00e5a0;">All Systems Operational</span>
+      </div><span id="live-clock" class="mono text-xs px-3 py-1.5 rounded-md" style="color: #5a7a9a; background-color: #131d2e;"></span>
+     </div>
+    </div>
+   </header>
+   <main class="max-w-7xl mx-auto px-4 sm:px-6 pb-8">
+    <!-- Tab Navigation -->
+    <div class="flex gap-2 mb-6 overflow-x-auto pb-2" style="border-bottom: 1px solid #1e2d42;"><button class="tab-btn active px-4 py-2 text-sm font-medium whitespace-nowrap rounded-t-lg transition-colors" data-tab="overview" style="background-color: #1e2d42; color: #00e5a0; border-bottom: 2px solid #00e5a0;"> <i data-lucide="activity" style="width:14px;height:14px;display:inline;margin-right:6px;"></i>Overview </button> <button class="tab-btn px-4 py-2 text-sm font-medium whitespace-nowrap rounded-t-lg transition-colors" data-tab="security" style="color: #5a7a9a;"> <i data-lucide="shield" style="width:14px;height:14px;display:inline;margin-right:6px;"></i>Security </button> <button class="tab-btn px-4 py-2 text-sm font-medium whitespace-nowrap rounded-t-lg transition-colors" data-tab="services" style="color: #5a7a9a;"> <i data-lucide="grid" style="width:14px;height:14px;display:inline;margin-right:6px;"></i>Microservices </button> <button class="tab-btn px-4 py-2 text-sm font-medium whitespace-nowrap rounded-t-lg transition-colors" data-tab="cicd" style="color: #5a7a9a;"> <i data-lucide="git-branch" style="width:14px;height:14px;display:inline;margin-right:6px;"></i>CI/CD </button> <button class="tab-btn px-4 py-2 text-sm font-medium whitespace-nowrap rounded-t-lg transition-colors" data-tab="disaster" style="color: #5a7a9a;"> <i data-lucide="life-buoy" style="width:14px;height:14px;display:inline;margin-right:6px;"></i>DR </button>
+    </div><!-- Tab Content -->
+    <div id="tab-overview" class="tab-content">
+     <!-- Metrics Row -->
+     <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6" aria-label="Key metrics">
+      <div class="anim-entry anim-d1 rounded-xl p-4 relative" style="background-color: #131d2e; border: 1px solid #1e2d42;">
+       <div class="flex items-center justify-between mb-2"><span class="text-xs font-medium uppercase tracking-wider" style="color: #5a7a9a;">Uptime</span> <i data-lucide="activity" style="width:16px;height:16px;color:#00e5a0;"></i>
+       </div>
+       <p id="metric-uptime" class="text-2xl font-bold mono" style="color: #e8edf5;">99.97%</p>
+       <p class="text-xs mt-1" style="color: #5a7a9a;">Last 30 days</p>
+      </div>
+      <div class="anim-entry anim-d2 rounded-xl p-4" style="background-color: #131d2e; border: 1px solid #1e2d42;">
+       <div class="flex items-center justify-between mb-2"><span class="text-xs font-medium uppercase tracking-wider" style="color: #5a7a9a;">Requests/s</span> <i data-lucide="zap" style="width:16px;height:16px;color:#fbbf24;"></i>
+       </div>
+       <p id="metric-rps" class="text-2xl font-bold mono" style="color: #e8edf5;">12,847</p>
+       <div class="flex items-center justify-between">
+        <p class="text-xs mt-1" style="color: #00e5a0;">↑ 8.3%</p>
+        <svg id="spark-rps" width="40" height="24" viewbox="0 0 40 24" class="spark-line">
+         <polyline points="2,20 8,15 14,10 20,8 26,12 32,6 38,14" stroke="#fbbf24" fill="none" />
+        </svg>
+       </div>
+      </div>
+      <div class="anim-entry anim-d3 rounded-xl p-4" style="background-color: #131d2e; border: 1px solid #1e2d42;">
+       <div class="flex items-center justify-between mb-2"><span class="text-xs font-medium uppercase tracking-wider" style="color: #5a7a9a;">Avg Latency</span> <i data-lucide="clock" style="width:16px;height:16px;color:#818cf8;"></i>
+       </div>
+       <p id="metric-latency" class="text-2xl font-bold mono" style="color: #e8edf5;">23ms</p>
+       <div class="flex items-center justify-between">
+        <p class="text-xs mt-1" style="color: #00e5a0;">↓ 12%</p>
+        <svg id="spark-latency" width="40" height="24" viewbox="0 0 40 24" class="spark-line">
+         <polyline points="2,6 8,8 14,10 20,12 26,10 32,14 38,16" stroke="#818cf8" fill="none" />
+        </svg>
+       </div>
+      </div>
+      <div class="anim-entry anim-d4 rounded-xl p-4" style="background-color: #131d2e; border: 1px solid #1e2d42;">
+       <div class="flex items-center justify-between mb-2"><span class="text-xs font-medium uppercase tracking-wider" style="color: #5a7a9a;">Active Nodes</span> <i data-lucide="server" style="width:16px;height:16px;color:#38bdf8;"></i>
+       </div>
+       <p id="metric-nodes" class="text-2xl font-bold mono" style="color: #e8edf5;">6 / 8</p>
+       <p class="text-xs mt-1" style="color: #5a7a9a;">2 standby</p>
+      </div>
+     </section><!-- Architecture Diagram + Traffic -->
+     <section class="grid lg:grid-cols-3 gap-4 mb-6">
+      <!-- Architecture Visual -->
+      <div class="anim-entry anim-d5 lg:col-span-2 rounded-xl p-5" style="background-color: #131d2e; border: 1px solid #1e2d42;">
+       <div class="flex items-center justify-between mb-4">
+        <h2 class="font-semibold" style="color: #e8edf5;">Infrastructure Overview</h2>
+        <div class="flex gap-2"><button id="btn-scale-up" class="flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg transition-colors" style="background-color: #00e5a0; color: #0b1120;" onmouseenter="this.style.backgroundColor='#00cc8e'" onmouseleave="this.style.backgroundColor='#00e5a0'"> <i data-lucide="plus" style="width:12px;height:12px;"></i> Scale Up </button> <button id="btn-scale-down" class="flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg transition-colors" style="background-color: #1e2d42; color: #5a7a9a;" onmouseenter="this.style.backgroundColor='#253548'" onmouseleave="this.style.backgroundColor='#1e2d42'"> <i data-lucide="minus" style="width:12px;height:12px;"></i> Scale Down </button>
+        </div>
+       </div>
+       <div class="relative" style="min-height: 260px;">
+        <!-- CDN Layer -->
+        <div class="flex items-center gap-2 mb-2">
+         <div class="text-xs mono px-2 py-1 rounded" style="background-color: #1e2d42; color: #fbbf24;">
+          CDN EDGE
+         </div>
+         <div class="flex-1 h-px" style="background: linear-gradient(90deg, #fbbf24 0%, transparent 100%);"></div>
+        </div>
+        <div class="flex gap-2 mb-5 flex-wrap">
+         <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs" style="background-color: #1a2636; border: 1px solid #2a3a4a; color: #fbbf24;"><i data-lucide="globe" style="width:12px;height:12px;"></i> NYC
+         </div>
+         <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs" style="background-color: #1a2636; border: 1px solid #2a3a4a; color: #fbbf24;"><i data-lucide="globe" style="width:12px;height:12px;"></i> LON
+         </div>
+         <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs" style="background-color: #1a2636; border: 1px solid #2a3a4a; color: #fbbf24;"><i data-lucide="globe" style="width:12px;height:12px;"></i> TKO
+         </div>
+        </div><!-- Load Balancer -->
+        <div class="flex items-center gap-2 mb-2">
+         <div class="text-xs mono px-2 py-1 rounded" style="background-color: #1e2d42; color: #818cf8;">
+          LOAD BALANCER
+         </div>
+         <div class="flex-1 h-px" style="background: linear-gradient(90deg, #818cf8 0%, transparent 100%);"></div>
+        </div>
+        <div class="flex gap-2 mb-5">
+         <div class="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs" style="background-color: #1a2636; border: 1px solid #2a3a4a; color: #818cf8;"><i data-lucide="git-branch" style="width:12px;height:12px;"></i> ALB Primary <span class="w-2 h-2 rounded-full inline-block" style="background-color: #00e5a0;"></span>
+         </div>
+         <div class="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs" style="background-color: #1a2636; border: 1px solid #2a3a4a; color: #818cf8;"><i data-lucide="git-branch" style="width:12px;height:12px;"></i> ALB Standby <span class="w-2 h-2 rounded-full inline-block" style="background-color: #fbbf24;"></span>
+         </div>
+        </div><!-- App Nodes -->
+        <div class="flex items-center gap-2 mb-2">
+         <div class="text-xs mono px-2 py-1 rounded" style="background-color: #1e2d42; color: #00e5a0;">
+          APP CLUSTER
+         </div>
+         <div class="flex-1 h-px" style="background: linear-gradient(90deg, #00e5a0 0%, transparent 100%);"></div><span id="node-count-label" class="text-xs mono" style="color: #5a7a9a;">6 active</span>
+        </div>
+        <div id="node-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 mb-5"></div><!-- Data Layer -->
+        <div class="flex items-center gap-2 mb-2">
+         <div class="text-xs mono px-2 py-1 rounded" style="background-color: #1e2d42; color: #38bdf8;">
+          DATA LAYER
+         </div>
+         <div class="flex-1 h-px" style="background: linear-gradient(90deg, #38bdf8 0%, transparent 100%);"></div>
+        </div>
+        <div class="flex gap-2 flex-wrap">
+         <div class="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs" style="background-color: #1a2636; border: 1px solid #2a3a4a; color: #38bdf8;"><i data-lucide="database" style="width:12px;height:12px;"></i> PostgreSQL Primary <span class="w-2 h-2 rounded-full inline-block" style="background-color: #00e5a0;"></span>
+         </div>
+         <div class="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs" style="background-color: #1a2636; border: 1px solid #2a3a4a; color: #38bdf8;"><i data-lucide="database" style="width:12px;height:12px;"></i> PostgreSQL Replica <span class="w-2 h-2 rounded-full inline-block" style="background-color: #00e5a0;"></span>
+         </div>
+         <div class="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs" style="background-color: #1a2636; border: 1px solid #2a3a4a; color: #38bdf8;"><i data-lucide="hard-drive" style="width:12px;height:12px;"></i> Redis Cache <span class="w-2 h-2 rounded-full inline-block" style="background-color: #00e5a0;"></span>
+         </div>
+        </div>
+       </div>
+      </div><!-- Live Traffic Panel -->
+      <div class="anim-entry anim-d6 rounded-xl p-5 flex flex-col" style="background-color: #131d2e; border: 1px solid #1e2d42;">
+       <h2 class="font-semibold mb-4" style="color: #e8edf5;">Live Traffic</h2>
+       <div class="flex-1 flex flex-col gap-3">
+        <div>
+         <div class="flex justify-between text-xs mb-1"><span style="color: #5a7a9a;">GET /api/v2/users</span> <span class="mono" style="color: #00e5a0;">4,201 rps</span>
+         </div>
+         <div class="h-2 rounded-full overflow-hidden" style="background-color: #1e2d42;">
+          <div class="bar-fill h-full rounded-full" style="width: 78%; background-color: #00e5a0;"></div>
+         </div>
+        </div>
+        <div>
+         <div class="flex justify-between text-xs mb-1"><span style="color: #5a7a9a;">POST /api/v2/orders</span> <span class="mono" style="color: #818cf8;">3,102 rps</span>
+         </div>
+         <div class="h-2 rounded-full overflow-hidden" style="background-color: #1e2d42;">
+          <div class="bar-fill h-full rounded-full" style="width: 58%; background-color: #818cf8;"></div>
+         </div>
+        </div>
+        <div>
+         <div class="flex justify-between text-xs mb-1"><span style="color: #5a7a9a;">GET /api/v2/products</span> <span class="mono" style="color: #38bdf8;">2,844 rps</span>
+         </div>
+         <div class="h-2 rounded-full overflow-hidden" style="background-color: #1e2d42;">
+          <div class="bar-fill h-full rounded-full" style="width: 49%; background-color: #38bdf8;"></div>
+         </div>
+        </div>
+        <div>
+         <div class="flex justify-between text-xs mb-1"><span style="color: #5a7a9a;">PUT /api/v2/sessions</span> <span class="mono" style="color: #fbbf24;">1,580 rps</span>
+         </div>
+         <div class="h-2 rounded-full overflow-hidden" style="background-color: #1e2d42;">
+          <div class="bar-fill h-full rounded-full" style="width: 31%; background-color: #fbbf24;"></div>
+         </div>
+        </div>
+        <div>
+         <div class="flex justify-between text-xs mb-1"><span style="color: #5a7a9a;">DELETE /api/v2/cache</span> <span class="mono" style="color: #f87171;">1,120 rps</span>
+         </div>
+         <div class="h-2 rounded-full overflow-hidden" style="background-color: #1e2d42;">
+          <div class="bar-fill h-full rounded-full" style="width: 22%; background-color: #f87171;"></div>
+         </div>
+        </div>
+       </div><!-- Event Log -->
+       <div class="mt-4 pt-4" style="border-top: 1px solid #1e2d42;">
+        <h3 class="text-xs font-medium uppercase tracking-wider mb-2" style="color: #5a7a9a;">Recent Events</h3>
+        <div id="event-log" class="flex flex-col gap-1.5 max-h-32 overflow-auto text-xs mono" style="color: #5a7a9a;"></div>
+       </div>
+      </div>
+     </section><!-- Resource Gauges -->
+     <section class="anim-entry anim-d7 grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6" aria-label="Resource utilization">
+      <div class="rounded-xl p-5" style="background-color: #131d2e; border: 1px solid #1e2d42;">
+       <div class="flex items-center justify-between mb-3"><span class="text-xs font-medium uppercase tracking-wider" style="color: #5a7a9a;">CPU Usage</span> <span id="cpu-val" class="mono text-sm font-bold" style="color: #00e5a0;">42%</span>
+       </div>
+       <div class="h-3 rounded-full overflow-hidden" style="background-color: #1e2d42;">
+        <div id="cpu-bar" class="bar-fill h-full rounded-full transition-all" style="width: 42%; background-color: #00e5a0;"></div>
+       </div>
+       <svg id="cpu-chart" width="100%" height="40" viewbox="0 0 180 40" class="spark-line mt-2">
+        <polyline points="2,30 10,25 18,28 26,22 34,26 42,20 50,24 58,18 66,22 74,16 82,20 90,14 98,18 106,12 114,16 122,10 130,14 138,12 146,16 154,14 162,18 170,16" stroke="#00e5a0" opacity="0.6" fill="none" />
+       </svg>
+      </div>
+      <div class="rounded-xl p-5" style="background-color: #131d2e; border: 1px solid #1e2d42;">
+       <div class="flex items-center justify-between mb-3"><span class="text-xs font-medium uppercase tracking-wider" style="color: #5a7a9a;">Memory</span> <span id="mem-val" class="mono text-sm font-bold" style="color: #818cf8;">61%</span>
+       </div>
+       <div class="h-3 rounded-full overflow-hidden" style="background-color: #1e2d42;">
+        <div id="mem-bar" class="bar-fill h-full rounded-full transition-all" style="width: 61%; background-color: #818cf8;"></div>
+       </div>
+       <svg id="mem-chart" width="100%" height="40" viewbox="0 0 180 40" class="spark-line mt-2">
+        <polyline points="2,20 10,18 18,22 26,20 34,24 42,22 50,26 58,24 66,28 74,26 82,30 90,28 98,32 106,30 114,34 122,32 130,36 138,34 146,38 154,36 162,40 170,38" stroke="#818cf8" opacity="0.6" fill="none" />
+       </svg>
+      </div>
+      <div class="rounded-xl p-5" style="background-color: #131d2e; border: 1px solid #1e2d42;">
+       <div class="flex items-center justify-between mb-3"><span class="text-xs font-medium uppercase tracking-wider" style="color: #5a7a9a;">Network I/O</span> <span id="net-val" class="mono text-sm font-bold" style="color: #38bdf8;">38%</span>
+       </div>
+       <div class="h-3 rounded-full overflow-hidden" style="background-color: #1e2d42;">
+        <div id="net-bar" class="bar-fill h-full rounded-full transition-all" style="width: 38%; background-color: #38bdf8;"></div>
+       </div>
+       <svg id="net-chart" width="100%" height="40" viewbox="0 0 180 40" class="spark-line mt-2">
+        <polyline points="2,25 10,22 18,26 26,20 34,24 42,18 50,22 58,16 66,20 74,14 82,18 90,12 98,16 106,10 114,14 122,8 130,12 138,10 146,14 154,12 162,16 170,14" stroke="#38bdf8" opacity="0.6" fill="none" />
+       </svg>
+      </div>
+     </section>
+    </div><!-- End Overview Tab --> <!-- Security Tab -->
+    <div id="tab-security" class="tab-content hidden">
+     <section class="grid lg:grid-cols-2 gap-4 mb-6">
+      <div class="anim-entry rounded-xl p-5" style="background-color: #131d2e; border: 1px solid #1e2d42;">
+       <h2 class="font-semibold mb-4 flex items-center gap-2" style="color: #e8edf5;"><i data-lucide="shield-check" style="width:18px;height:18px;color:#00e5a0;"></i> Advanced Security Layer</h2>
+       <div class="space-y-3">
+        <div class="flex items-center justify-between p-3 rounded-lg" style="background-color: #1a2636;">
+         <div class="flex items-center gap-2"><i data-lucide="lock" style="width:14px;height:14px;color:#00e5a0;"></i> <span style="color: #e8edf5;">WAF Protection</span>
+         </div>
+         <div class="flex items-center gap-2"><span class="text-xs px-2 py-1 rounded" style="background-color: #064e3b; color: #86efac;">ACTIVE</span> <span class="text-xs mono" style="color: #5a7a9a;">4.2M threats blocked</span>
+         </div>
+        </div>
+        <div class="flex items-center justify-between p-3 rounded-lg" style="background-color: #1a2636;">
+         <div class="flex items-center gap-2"><i data-lucide="fingerprint" style="width:14px;height:14px;color:#818cf8;"></i> <span style="color: #e8edf5;">OAuth 2.0 / SAML</span>
+         </div>
+         <div class="flex items-center gap-2"><span class="text-xs px-2 py-1 rounded" style="background-color: #064e3b; color: #86efac;">VERIFIED</span> <span class="text-xs mono" style="color: #5a7a9a;">847K active sessions</span>
+         </div>
+        </div>
+        <div class="flex items-center justify-between p-3 rounded-lg" style="background-color: #1a2636;">
+         <div class="flex items-center gap-2"><i data-lucide="eye-off" style="width:14px;height:14px;color:#38bdf8;"></i> <span style="color: #e8edf5;">End-to-End Encryption</span>
+         </div>
+         <div class="flex items-center gap-2"><span class="text-xs px-2 py-1 rounded" style="background-color: #064e3b; color: #86efac;">TLS 1.3</span> <span class="text-xs mono" style="color: #5a7a9a;">100% encrypted</span>
+         </div>
+        </div>
+        <div class="flex items-center justify-between p-3 rounded-lg" style="background-color: #1a2636;">
+         <div class="flex items-center gap-2"><i data-lucide="file-check" style="width:14px;height:14px;color:#fbbf24;"></i> <span style="color: #e8edf5;">Compliance</span>
+         </div>
+         <div class="flex items-center gap-2"><span class="text-xs px-2 py-1 rounded" style="background-color: #064e3b; color: #86efac;">SOC2 Type II</span> <span class="text-xs mono" style="color: #5a7a9a;">GDPR, HIPAA, PCI-DSS</span>
+         </div>
+        </div>
+       </div>
+      </div>
+      <div class="anim-entry rounded-xl p-5" style="background-color: #131d2e; border: 1px solid #1e2d42;">
+       <h2 class="font-semibold mb-4 flex items-center gap-2" style="color: #e8edf5;"><i data-lucide="alert-triangle" style="width:18px;height:18px;color:#f87171;"></i> Threat Intelligence</h2>
+       <div id="security-threats" class="space-y-2 text-xs mono" style="color: #5a7a9a; max-height: 280px; overflow-y-auto;"></div>
+      </div>
+     </section>
+    </div><!-- End Security Tab --> <!-- Microservices Tab -->
+    <div id="tab-services" class="tab-content hidden">
+     <section class="grid lg:grid-cols-2 gap-4 mb-6">
+      <div class="anim-entry rounded-xl p-5" style="background-color: #131d2e; border: 1px solid #1e2d42;">
+       <h2 class="font-semibold mb-4 flex items-center gap-2" style="color: #e8edf5;"><i data-lucide="grid-3x3" style="width:18px;height:18px;color:#00e5a0;"></i> Service Mesh</h2>
+       <div id="services-grid" class="grid grid-cols-2 gap-3"></div>
+      </div>
+      <div class="anim-entry rounded-xl p-5" style="background-color: #131d2e; border: 1px solid #1e2d42;">
+       <h2 class="font-semibold mb-4 flex items-center gap-2" style="color: #e8edf5;"><i data-lucide="network" style="width:18px;height:18px;color:#38bdf8;"></i> Service Dependencies</h2>
+       <div id="dependencies-list" class="space-y-2 text-xs" style="color: #e8edf5;"></div>
+      </div>
+     </section>
+    </div><!-- End Microservices Tab --> <!-- CI/CD Tab -->
+    <div id="tab-cicd" class="tab-content hidden">
+     <section class="rounded-xl p-5 mb-6" style="background-color: #131d2e; border: 1px solid #1e2d42;">
+      <h2 class="font-semibold mb-4 flex items-center gap-2" style="color: #e8edf5;"><i data-lucide="workflow" style="width:18px;height:18px;color:#818cf8;"></i> Deployment Pipeline</h2>
+      <div id="pipeline-stages" class="flex gap-3 overflow-x-auto pb-2"></div>
+     </section>
+     <section class="rounded-xl p-5" style="background-color: #131d2e; border: 1px solid #1e2d42;">
+      <h2 class="font-semibold mb-4" style="color: #e8edf5;">Build History</h2>
+      <div id="build-history" class="space-y-2 text-xs max-h-64 overflow-y-auto"></div>
+     </section>
+    </div><!-- End CI/CD Tab --> <!-- Disaster Recovery Tab -->
+    <div id="tab-disaster" class="tab-content hidden">
+     <section class="grid lg:grid-cols-2 gap-4 mb-6">
+      <div class="anim-entry rounded-xl p-5" style="background-color: #131d2e; border: 1px solid #1e2d42;">
+       <h2 class="font-semibold mb-4 flex items-center gap-2" style="color: #e8edf5;"><i data-lucide="life-buoy" style="width:18px;height:18px;color:#fbbf24;"></i> Recovery Status</h2>
+       <div class="space-y-3">
+        <div class="p-3 rounded-lg" style="background-color: #1a2636;">
+         <div class="flex justify-between text-xs mb-2"><span style="color: #e8edf5;">RTO (Recovery Time Objective)</span> <span class="mono" style="color: #00e5a0;">15 min</span>
+         </div>
+         <div class="h-2 rounded-full overflow-hidden" style="background-color: #0b1120;">
+          <div class="h-full" style="width: 85%; background-color: #00e5a0;"></div>
+         </div>
+        </div>
+        <div class="p-3 rounded-lg" style="background-color: #1a2636;">
+         <div class="flex justify-between text-xs mb-2"><span style="color: #e8edf5;">RPO (Recovery Point Objective)</span> <span class="mono" style="color: #00e5a0;">5 min</span>
+         </div>
+         <div class="h-2 rounded-full overflow-hidden" style="background-color: #0b1120;">
+          <div class="h-full" style="width: 92%; background-color: #00e5a0;"></div>
+         </div>
+        </div>
+        <div class="p-3 rounded-lg" style="background-color: #1a2636;">
+         <div class="flex justify-between text-xs mb-2"><span style="color: #e8edf5;">Last Backup</span> <span class="mono" style="color: #818cf8;">2 hours ago</span>
+         </div>
+         <div class="h-2 rounded-full overflow-hidden" style="background-color: #0b1120;">
+          <div class="h-full" style="width: 88%; background-color: #818cf8;"></div>
+         </div>
+        </div>
+       </div>
+      </div>
+      <div class="anim-entry rounded-xl p-5" style="background-color: #131d2e; border: 1px solid #1e2d42;">
+       <h2 class="font-semibold mb-4 flex items-center gap-2" style="color: #e8edf5;"><i data-lucide="database-backup" style="width:18px;height:18px;color:#38bdf8;"></i> Geo-Redundancy</h2>
+       <div id="geo-regions" class="space-y-2"></div>
+      </div>
+     </section>
+    </div><!-- End Disaster Recovery Tab -->
+   </main>
+  </div>
+  <script>
+    // === State ===
+    let activeNodes = 6;
+    const maxNodes = 12;
+    const minNodes = 2;
+    let metricHistory = { cpu: [], mem: [], net: [], rps: [] };
+    const maxHistory = 20;
+    let alertThreshold = 80;
+    let alertActive = false;
+
+    // Services data
+    const services = [
+      { name: 'API Gateway', status: 'healthy', latency: '12ms', cpu: 28, mem: 45 },
+      { name: 'Auth Service', status: 'healthy', latency: '8ms', cpu: 18, mem: 32 },
+      { name: 'User Service', status: 'healthy', latency: '15ms', cpu: 42, mem: 58 },
+      { name: 'Order Service', status: 'healthy', latency: '22ms', cpu: 55, mem: 67 },
+      { name: 'Payment Service', status: 'healthy', latency: '18ms', cpu: 38, mem: 51 },
+      { name: 'Notification Service', status: 'healthy', latency: '5ms', cpu: 12, mem: 28 },
+    ];
+
+    // Security threats
+    const threats = [
+      '14:32:15 - SQL Injection attempt blocked from 192.168.1.45',
+      '14:31:42 - Rate limit exceeded: /api/users (12,400 req/s)',
+      '14:30:58 - XSS payload detected and sanitized',
+      '14:29:33 - DDoS mitigation activated (2.1M req/s)',
+      '14:28:12 - Suspicious API key detected and revoked',
+    ];
+
+    // CI/CD stages
+    const pipelineStages = ['Code', 'Build', 'Test', 'Scan', 'Deploy', 'Monitor'];
+
+    const defaultConfig = {
+      app_title: 'Enterprise Cloud Operations',
+      region_name: 'US-EAST-1',
+      status_message: 'All Systems Operational',
+      background_color: '#0b1120',
+      surface_color: '#131d2e',
+      text_color: '#e8edf5',
+      accent_color: '#00e5a0',
+      secondary_accent: '#818cf8',
+      font_family: 'DM Sans',
+      font_size: 16,
+      alert_threshold: 80
+    };
+
+    // === Tab Navigation ===
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const tabName = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          b.style.color = '#5a7a9a';
+          b.style.borderBottom = 'none';
+          b.style.backgroundColor = 'transparent';
+        });
+        btn.style.color = '#00e5a0';
+        btn.style.borderBottom = '2px solid #00e5a0';
+        btn.style.backgroundColor = '#1e2d42';
+
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
+        document.getElementById('tab-' + tabName).classList.remove('hidden');
+      });
+    });
+
+    // === Security Tab Population ===
+    function populateSecurity() {
+      const threatContainer = document.getElementById('security-threats');
+      threatContainer.innerHTML = threats.map(threat => `<div>${threat}</div>`).join('');
+    }
+
+    // === Microservices Tab Population ===
+    function populateMicroservices() {
+      const grid = document.getElementById('services-grid');
+      grid.innerHTML = services.map(svc => `
+        <div class="p-3 rounded-lg" style="background-color: #1a2636; border: 1px solid #2a3a4a;">
+          <div class="text-xs font-medium" style="color: #e8edf5;">${svc.name}</div>
+          <div class="flex items-center gap-1 mt-1">
+            <span class="w-1.5 h-1.5 rounded-full" style="background-color: #00e5a0;"></span>
+            <span class="text-xs" style="color: #5a7a9a;">${svc.status}</span>
+          </div>
+          <div class="text-xs mt-1" style="color: #5a7a9a;">↓ ${svc.latency} | CPU ${svc.cpu}%</div>
+        </div>
+      `).join('');
+
+      const depList = document.getElementById('dependencies-list');
+      depList.innerHTML = `
+        <div class="flex items-center gap-2 p-2 rounded" style="background-color: #1a2636;">
+          <i data-lucide="arrow-right" style="width:12px;height:12px;color:#38bdf8;"></i>
+          <span>API Gateway → Load Balancer</span>
+        </div>
+        <div class="flex items-center gap-2 p-2 rounded" style="background-color: #1a2636;">
+          <i data-lucide="arrow-right" style="width:12px;height:12px;color:#38bdf8;"></i>
+          <span>User Service → PostgreSQL</span>
+        </div>
+        <div class="flex items-center gap-2 p-2 rounded" style="background-color: #1a2636;">
+          <i data-lucide="arrow-right" style="width:12px;height:12px;color:#38bdf8;"></i>
+          <span>Order Service → Cache → Redis</span>
+        </div>
+        <div class="flex items-center gap-2 p-2 rounded" style="background-color: #1a2636;">
+          <i data-lucide="arrow-right" style="width:12px;height:12px;color:#38bdf8;"></i>
+          <span>Payment → Auth Service</span>
+        </div>
+      `;
+      lucide.createIcons();
+    }
+
+    // === CI/CD Tab Population ===
+    function populateCICD() {
+      const stages = document.getElementById('pipeline-stages');
+      stages.innerHTML = pipelineStages.map((stage, idx) => {
+        const colors = ['#00e5a0', '#818cf8', '#38bdf8', '#fbbf24', '#f87171', '#fbbf24'];
+        const statuses = ['✓', '✓', '✓', '✓', '⏳', '—'];
+        return `
+          <div class="flex-shrink-0 text-center">
+            <div class="w-20 p-3 rounded-lg" style="background-color: #1a2636; border: 2px solid ${colors[idx]};">
+              <div class="text-xs font-medium" style="color: #e8edf5;">${stage}</div>
+              <div class="text-lg mt-1" style="color: ${colors[idx]};">${statuses[idx]}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const history = document.getElementById('build-history');
+      history.innerHTML = `
+        <div class="flex justify-between p-2 rounded" style="background-color: #1a2636;">
+          <span style="color: #e8edf5;">v3.8.2 - Production</span>
+          <span class="text-xs" style="color: #00e5a0;">✓ 14:35</span>
+        </div>
+        <div class="flex justify-between p-2 rounded" style="background-color: #1a2636;">
+          <span style="color: #e8edf5;">v3.8.1 - Production</span>
+          <span class="text-xs" style="color: #00e5a0;">✓ 12:22</span>
+        </div>
+        <div class="flex justify-between p-2 rounded" style="background-color: #1a2636;">
+          <span style="color: #e8edf5;">v3.8.0 - Staging</span>
+          <span class="text-xs" style="color: #818cf8;">✓ 09:15</span>
+        </div>
+        <div class="flex justify-between p-2 rounded" style="background-color: #1a2636;">
+          <span style="color: #e8edf5;">v3.7.9 - Archived</span>
+          <span class="text-xs" style="color: #5a7a9a;">✓ 06:48</span>
+        </div>
+      `;
+    }
+
+    // === Disaster Recovery Tab Population ===
+    function populateDisasterRecovery() {
+      const regions = document.getElementById('geo-regions');
+      regions.innerHTML = `
+        <div class="flex items-center justify-between p-3 rounded-lg" style="background-color: #1a2636;">
+          <div class="flex items-center gap-2">
+            <i data-lucide="globe" style="width:14px;height:14px;color:#00e5a0;"></i>
+            <span style="color: #e8edf5;">US-EAST-1 (Primary)</span>
+          </div>
+          <span class="text-xs px-2 py-1 rounded" style="background-color: #064e3b; color: #86efac;">Active</span>
+        </div>
+        <div class="flex items-center justify-between p-3 rounded-lg" style="background-color: #1a2636;">
+          <div class="flex items-center gap-2">
+            <i data-lucide="globe" style="width:14px;height:14px;color:#38bdf8;"></i>
+            <span style="color: #e8edf5;">US-WEST-2 (Secondary)</span>
+          </div>
+          <span class="text-xs px-2 py-1 rounded" style="background-color: #1e3a8a; color: #93c5fd;">Standby</span>
+        </div>
+        <div class="flex items-center justify-between p-3 rounded-lg" style="background-color: #1a2636;">
+          <div class="flex items-center gap-2">
+            <i data-lucide="globe" style="width:14px;height:14px;color:#818cf8;"></i>
+            <span style="color: #e8edf5;">EU-WEST-1 (Backup)</span>
+          </div>
+          <span class="text-xs px-2 py-1 rounded" style="background-color: #1e3a8a; color: #93c5fd;">Standby</span>
+        </div>
+      `;
+      lucide.createIcons();
+    }
+
+    // === Toast Notifications ===
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = 'toast-notification rounded-lg px-4 py-3 text-sm flex items-center gap-2 font-medium';
+      
+      let bgColor = '#1e2d42';
+      let textColor = '#5a7a9a';
+      let icon = 'info';
+
+      if (type === 'alert') {
+        bgColor = '#7c2d12';
+        textColor = '#fca5a5';
+        icon = 'alert-circle';
+      } else if (type === 'success') {
+        bgColor = '#064e3b';
+        textColor = '#86efac';
+        icon = 'check-circle-2';
+      }
+
+      toast.style.backgroundColor = bgColor;
+      toast.style.color = textColor;
+      toast.innerHTML = `<i data-lucide="${icon}" style="width:16px;height:16px;"></i><span>${msg}</span>`;
+      container.appendChild(toast);
+      lucide.createIcons();
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.3s';
+        setTimeout(() => toast.remove(), 300);
+      }, 4000);
+    }
+
+    // === Alert Banner ===
+    function updateAlertBanner(show, metric = '') {
+      const banner = document.getElementById('alert-banner');
+      const text = document.getElementById('alert-text');
+      if (show && !alertActive) {
+        alertActive = true;
+        banner.classList.remove('hidden');
+        text.textContent = `Alert: ${metric} threshold exceeded (${alertThreshold}%)`;
+        showToast(`${metric} exceeded safe threshold!`, 'alert');
+      } else if (!show && alertActive) {
+        alertActive = false;
+        banner.classList.add('hidden');
+      }
+    }
+
+    document.getElementById('alert-close').addEventListener('click', () => {
+      document.getElementById('alert-banner').classList.add('hidden');
+      alertActive = false;
+    });
+
+    // === Node Rendering ===
+    function renderNodes() {
+      const grid = document.getElementById('node-grid');
+      const existing = new Map([...grid.children].map(el => [el.dataset.nodeId, el]));
+      const ids = [];
+      for (let i = 1; i <= maxNodes; i++) ids.push('node-' + i);
+
+      ids.forEach((id, idx) => {
+        const isActive = idx < activeNodes;
+        let el = existing.get(id);
+        if (!el) {
+          el = document.createElement('div');
+          el.dataset.nodeId = id;
+          el.className = 'node-card flex items-center gap-2 px-3 py-2 rounded-lg text-xs';
+          el.innerHTML = `<i data-lucide="cpu" style="width:12px;height:12px;"></i><span class="mono"></span><span class="w-2 h-2 rounded-full inline-block"></span>`;
+          grid.appendChild(el);
+        }
+        el.style.backgroundColor = '#1a2636';
+        el.style.border = '1px solid #2a3a4a';
+        el.style.color = isActive ? '#00e5a0' : '#2a3a4a';
+        el.style.opacity = isActive ? '1' : '0.4';
+        el.querySelector('span.mono').textContent = `Node ${idx + 1}`;
+        const dot = el.querySelector('.rounded-full');
+        dot.style.backgroundColor = isActive ? '#00e5a0' : '#2a3a4a';
+        existing.delete(id);
+      });
+
+      existing.forEach(el => el.remove());
+      document.getElementById('node-count-label').textContent = activeNodes + ' active';
+      document.getElementById('metric-nodes').textContent = activeNodes + ' / ' + maxNodes;
+      lucide.createIcons();
+    }
+
+    // === Scale Buttons ===
+    document.getElementById('btn-scale-up').addEventListener('click', () => {
+      if (activeNodes < maxNodes) {
+        activeNodes++;
+        renderNodes();
+        addEvent('Scaled up to ' + activeNodes + ' nodes', '#00e5a0');
+        showToast('Scaled up to ' + activeNodes + ' nodes', 'success');
+      }
+    });
+
+    document.getElementById('btn-scale-down').addEventListener('click', () => {
+      if (activeNodes > minNodes) {
+        activeNodes--;
+        renderNodes();
+        addEvent('Scaled down to ' + activeNodes + ' nodes', '#fbbf24');
+        showToast('Scaled down to ' + activeNodes + ' nodes', 'success');
+      }
+    });
+
+    // === Event Log ===
+    function addEvent(msg, color) {
+      const log = document.getElementById('event-log');
+      const time = new Date().toLocaleTimeString('en-US', { hour12: false });
+      const div = document.createElement('div');
+      div.className = 'flex items-center gap-2';
+      div.innerHTML = `<span style="color:#3a4a5a;">${time}</span><span style="color:${color};">●</span><span>${msg}</span>`;
+      log.prepend(div);
+      if (log.children.length > 20) log.lastChild.remove();
+    }
+
+    // === Spark Line Update ===
+    function updateSparkLine(svgId, data) {
+      const svg = document.getElementById(svgId);
+      if (!svg || data.length < 2) return;
+
+      const max = Math.max(...data);
+      const min = Math.min(...data);
+      const range = max - min || 1;
+      const points = data.map((val, i) => {
+        const x = 2 + (i / (data.length - 1)) * 168;
+        const y = 35 - ((val - min) / range) * 30;
+        return x + ',' + y;
+      }).join(' ');
+
+      svg.querySelector('polyline').setAttribute('points', points);
+    }
+
+    // === Live Metrics Simulation ===
+    function jitter(base, range) {
+      return base + (Math.random() * range * 2 - range);
+    }
+
+    function updateMetrics() {
+      const cpu = Math.round(jitter(42, 8));
+      const mem = Math.round(jitter(61, 5));
+      const net = Math.round(jitter(38, 10));
+
+      metricHistory.cpu.push(cpu);
+      metricHistory.mem.push(mem);
+      metricHistory.net.push(net);
+      
+      if (metricHistory.cpu.length > maxHistory) metricHistory.cpu.shift();
+      if (metricHistory.mem.length > maxHistory) metricHistory.mem.shift();
+      if (metricHistory.net.length > maxHistory) metricHistory.net.shift();
+
+      function barColor(val) {
+        if (val > 80) return '#f87171';
+        if (val > 60) return '#fbbf24';
+        return null;
+      }
+
+      document.getElementById('cpu-val').textContent = cpu + '%';
+      document.getElementById('cpu-bar').style.width = cpu + '%';
+      document.getElementById('cpu-bar').style.backgroundColor = barColor(cpu) || '#00e5a0';
+      document.getElementById('cpu-val').style.color = barColor(cpu) || '#00e5a0';
+      updateSparkLine('cpu-chart', metricHistory.cpu);
+
+      document.getElementById('mem-val').textContent = mem + '%';
+      document.getElementById('mem-bar').style.width = mem + '%';
+      document.getElementById('mem-bar').style.backgroundColor = barColor(mem) || '#818cf8';
+      document.getElementById('mem-val').style.color = barColor(mem) || '#818cf8';
+      updateSparkLine('mem-chart', metricHistory.mem);
+
+      document.getElementById('net-val').textContent = net + '%';
+      document.getElementById('net-bar').style.width = net + '%';
+      document.getElementById('net-bar').style.backgroundColor = barColor(net) || '#38bdf8';
+      document.getElementById('net-val').style.color = barColor(net) || '#38bdf8';
+      updateSparkLine('net-chart', metricHistory.net);
+
+      const rps = Math.round(jitter(12847, 1200));
+      document.getElementById('metric-rps').textContent = rps.toLocaleString();
+      metricHistory.rps.push(rps);
+      if (metricHistory.rps.length > maxHistory) metricHistory.rps.shift();
+      updateSparkLine('spark-rps', metricHistory.rps);
+
+      const lat = Math.round(jitter(23, 4));
+      document.getElementById('metric-latency').textContent = lat + 'ms';
+
+      // Alert logic
+      if (cpu > alertThreshold) {
+        updateAlertBanner(true, 'CPU');
+        addEvent('⚠ CPU alert: ' + cpu + '%', '#f87171');
+      } else {
+        updateAlertBanner(false);
+      }
+    }
+
+    // === Clock ===
+    function updateClock() {
+      document.getElementById('live-clock').textContent = new Date().toLocaleTimeString('en-US', { hour12: false });
+    }
+
+    // === Random Events ===
+    const eventMessages = [
+      ['Health check passed', '#00e5a0'],
+      ['Cache invalidated', '#38bdf8'],
+      ['SSL cert renewed', '#818cf8'],
+      ['Auto-scaling evaluated', '#fbbf24'],
+      ['DB replica synced', '#38bdf8'],
+      ['CDN cache hit 98.2%', '#00e5a0'],
+      ['Deployment v3.8.2 live', '#818cf8'],
+    ];
+
+    function randomEvent() {
+      const [msg, color] = eventMessages[Math.floor(Math.random() * eventMessages.length)];
+      addEvent(msg, color);
+    }
+
+    // === Element SDK ===
+    window.elementSdk.init({
+      defaultConfig,
+      onConfigChange: async (config) => {
+        const title = config.app_title || defaultConfig.app_title;
+        const region = config.region_name || defaultConfig.region_name;
+        const status = config.status_message || defaultConfig.status_message;
+        const bg = config.background_color || defaultConfig.background_color;
+        const surface = config.surface_color || defaultConfig.surface_color;
+        const textCol = config.text_color || defaultConfig.text_color;
+        const accent = config.accent_color || defaultConfig.accent_color;
+        const font = config.font_family || defaultConfig.font_family;
+        const fontSize = config.font_size || defaultConfig.font_size;
+        
+        alertThreshold = parseInt(config.alert_threshold) || defaultConfig.alert_threshold;
+
+        document.getElementById('app-title').textContent = title;
+        document.getElementById('app-title').style.color = textCol;
+        document.getElementById('app-title').style.fontFamily = font + ', DM Sans, sans-serif';
+        document.getElementById('app-title').style.fontSize = (fontSize * 1.125) + 'px';
+
+        document.getElementById('region-label').textContent = region;
+        document.getElementById('status-msg').textContent = status;
+        document.getElementById('status-msg').style.color = accent;
+
+        document.getElementById('app-wrapper').style.backgroundColor = bg;
+
+        document.querySelectorAll('h1, h2, h3').forEach(el => {
+          el.style.fontFamily = font + ', DM Sans, sans-serif';
+        });
+
+        document.querySelectorAll('h2').forEach(el => {
+          el.style.color = textCol;
+        });
+
+        const scaleBtn = document.getElementById('btn-scale-up');
+        scaleBtn.style.backgroundColor = accent;
+
+        document.body.style.fontSize = fontSize + 'px';
+      },
+      mapToCapabilities: (config) => ({
+        recolorables: [
+          {
+            get: () => config.background_color || defaultConfig.background_color,
+            set: (v) => { config.background_color = v; window.elementSdk.setConfig({ background_color: v }); }
+          },
+          {
+            get: () => config.surface_color || defaultConfig.surface_color,
+            set: (v) => { config.surface_color = v; window.elementSdk.setConfig({ surface_color: v }); }
+          },
+          {
+            get: () => config.text_color || defaultConfig.text_color,
+            set: (v) => { config.text_color = v; window.elementSdk.setConfig({ text_color: v }); }
+          },
+          {
+            get: () => config.accent_color || defaultConfig.accent_color,
+            set: (v) => { config.accent_color = v; window.elementSdk.setConfig({ accent_color: v }); }
+          },
+          {
+            get: () => config.secondary_accent || defaultConfig.secondary_accent,
+            set: (v) => { config.secondary_accent = v; window.elementSdk.setConfig({ secondary_accent: v }); }
+          }
+        ],
+        borderables: [],
+        fontEditable: {
+          get: () => config.font_family || defaultConfig.font_family,
+          set: (v) => { config.font_family = v; window.elementSdk.setConfig({ font_family: v }); }
+        },
+        fontSizeable: {
+          get: () => config.font_size || defaultConfig.font_size,
+          set: (v) => { config.font_size = v; window.elementSdk.setConfig({ font_size: v }); }
+        }
+      }),
+      mapToEditPanelValues: (config) => new Map([
+        ['app_title', config.app_title || defaultConfig.app_title],
+        ['region_name', config.region_name || defaultConfig.region_name],
+        ['status_message', config.status_message || defaultConfig.status_message],
+        ['alert_threshold', String(config.alert_threshold || defaultConfig.alert_threshold)]
+      ])
+    });
+
+    // === Init ===
+    renderNodes();
+    updateClock();
+    updateMetrics();
+    populateSecurity();
+    populateMicroservices();
+    populateCICD();
+    populateDisasterRecovery();
+
+    addEvent('System initialized', '#00e5a0');
+    addEvent('Load balancer healthy', '#818cf8');
+    addEvent('All replicas in sync', '#38bdf8');
+
+    setInterval(updateClock, 1000);
+    setInterval(updateMetrics, 2000);
+    setInterval(randomEvent, 5000);
+
+    lucide.createIcons();
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9dbca235278da754',t:'MTc3MzQyMTYzMy4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
